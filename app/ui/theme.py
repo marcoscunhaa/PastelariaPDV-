@@ -1,4 +1,5 @@
 """Identidade visual: paleta, folha de estilos e ícones vetoriais."""
+from zlib import crc32
 from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
@@ -22,6 +23,14 @@ CATEGORIES = {
     "Bebidas": (TEAL, "#DCF6F2", "drink"),
     "Doces": (RASPBERRY, "#FDE3EC", "sweet"),
 }
+_EXTRA = [(VIOLET, "#EFE6FF"), ("#2563EB", "#E0EBFF"), ("#B45309", "#FFF0CC"),
+          ("#15803D", "#DCF5E6"), ("#C026A8", "#FBE3F6")]
+
+def category_style(name):
+    """Estilo fixo para as categorias padrão; cor estável para as demais."""
+    if name in CATEGORIES: return CATEGORIES[name]
+    return (*_EXTRA[crc32(name.casefold().encode()) % len(_EXTRA)], "box")
+
 ROLES = {
     "ADMINISTRADOR": (VIOLET, "#EFE6FF"),
     "SUPERVISOR": (TEAL, "#DCF6F2"),
@@ -34,6 +43,7 @@ _PATHS = {
     "sweet": '<circle cx="12" cy="12" r="5"/><path d="M7 12l-4-4v8zM17 12l4-4v8z"/>',
     "cart": '<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/>',
     "box": '<path d="M12 3l9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+    "receipt": '<path d="M5 3h14v18l-2.5-2-2.5 2-2-2-2 2-2.500-2L5 21zM9 8h6M9 12h6"/>',
     "users": '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-8 14-8 14 0M16 4a4 4 0 0 1 0 8M18 15c3 .5 4 3 4 6"/>',
     "logout": '<path d="M10 4H4v16h6M15 8l4 4-4 4M19 12H9"/>',
     "plus": '<path d="M12 5v14M5 12h14"/>',
@@ -75,10 +85,13 @@ QLabel#field {{ font-weight: 700; font-size: 13px; }}
 QLabel#error {{ color: {RASPBERRY}; font-weight: 600; }}
 QFrame#card {{ background: white; border: 1px solid {LINE}; border-radius: 18px; }}
 
-QLineEdit, QComboBox, QDoubleSpinBox {{ background: white; border: 2px solid {LINE};
+QLineEdit, QComboBox, QDoubleSpinBox, QDateEdit {{ background: white; border: 2px solid {LINE};
     border-radius: 12px; padding: 9px 12px; min-height: 22px; selection-background-color: {VIOLET}; }}
-QLineEdit:focus, QComboBox:focus, QDoubleSpinBox:focus {{ border-color: {VIOLET}; }}
-QComboBox::drop-down {{ border: 0; width: 28px; }}
+QLineEdit:focus, QComboBox:focus, QDoubleSpinBox:focus, QDateEdit:focus {{ border-color: {VIOLET}; }}
+QComboBox::drop-down, QDateEdit::drop-down {{ border: 0; width: 28px; }}
+QCalendarWidget QWidget {{ background: white; alternate-background-color: {CREAM}; }}
+QCalendarWidget QToolButton {{ background: white; color: {PLUM}; font-weight: 700; padding: 6px 10px; }}
+QCalendarWidget QAbstractItemView {{ selection-background-color: {VIOLET}; selection-color: white; }}
 QComboBox QAbstractItemView {{ background: white; border: 1px solid {LINE};
     selection-background-color: #EFE6FF; selection-color: {INK}; outline: 0; }}
 
@@ -118,4 +131,7 @@ QScrollArea > QWidget > QWidget {{ background: transparent; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
 QScrollBar::handle:vertical {{ background: #D9C9E6; border-radius: 4px; min-height: 30px; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+QScrollBar:horizontal {{ background: transparent; height: 8px; }}
+QScrollBar::handle:horizontal {{ background: #D9C9E6; border-radius: 4px; min-width: 30px; }}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
 """

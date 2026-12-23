@@ -1,11 +1,11 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLineEdit,
     QFrame, QScrollArea, QButtonGroup, QMessageBox)
-from app.services.product_service import list_products
+from app.services.product_service import list_products, list_categories
 from app.services.sales_service import finalize_sale
-from app.ui.components import FormDialog, button, card, label, page_header, shadow
-from app.ui.products import money
-from app.ui.theme import CATEGORIES, MUTED, PLUM, RASPBERRY, TANGERINE, VIOLET, icon, pixmap
+from app.ui.cash_summary import show_summary
+from app.ui.components import FormDialog, button, card, label, money, page_header, shadow
+from app.ui.theme import MUTED, PLUM, RASPBERRY, TANGERINE, VIOLET, category_style, icon, pixmap
 
 METHODS = [("Dinheiro", "cash"), ("PIX", "pix"), ("Cartão de débito", "card"), ("Cartão de crédito", "card")]
 
@@ -13,7 +13,7 @@ class ProductCard(QFrame):
     """Cartão clicável: um clique adiciona o produto ao pedido."""
     def __init__(self, product, on_add):
         super().__init__(); self.product, self.on_add = product, on_add
-        color, soft, icon_name = CATEGORIES.get(product.category, (VIOLET, "#EFE6FF", "box"))
+        color, soft, icon_name = category_style(product.category)
         self.setObjectName("product"); self.setCursor(Qt.PointingHandCursor)
         self.setFixedHeight(186)
         self.setStyleSheet(f"QFrame#product{{background:white;border:2px solid {soft};border-radius:18px}}"
@@ -59,18 +59,17 @@ class POSPage(QWidget):
         root = QHBoxLayout(self); root.setContentsMargins(26, 22, 22, 22); root.setSpacing(20)
 
         left = QVBoxLayout(); left.setSpacing(14)
-        page_header(left, "Ponto de venda", "Toque em um produto para adicionar ao pedido")
+        header = page_header(left, "Ponto de venda", "Toque em um produto para adicionar ao pedido")
+        summary = button("Caixa", "ghost", "cash", VIOLET); summary.setToolTip("Resumo do caixa")
+        summary.clicked.connect(lambda: show_summary(self, self.actor))
+        header.addWidget(summary)
         self.search = QLineEdit(); self.search.setPlaceholderText("Pesquisar produto...")
         self.search.addAction(icon("search", MUTED), QLineEdit.LeadingPosition)
         left.addWidget(self.search)
-        chips = QHBoxLayout(); self.categories = QButtonGroup(self)
-        for text in ["Todas", *CATEGORIES]:
-            b = button(text, "chip"); b.setCheckable(True); b.setStyleSheet("padding:10px 12px")
-            if text in CATEGORIES:
-                color, _, icon_name = CATEGORIES[text]; b.setIcon(icon(icon_name, color))
-            self.categories.addButton(b); chips.addWidget(b)
-        self.categories.buttons()[0].setChecked(True)
-        chips.addStretch(); left.addLayout(chips)
+        self.categories = QButtonGroup(self); self.category_name = "Todas"
+        self.chips = QScrollArea(); self.chips.setWidgetResizable(True); self.chips.setFixedHeight(58)
+        self.chips.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        left.addWidget(self.chips)
         self.scroll = QScrollArea(); self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         left.addWidget(self.scroll, 1)
@@ -96,14 +95,31 @@ class POSPage(QWidget):
         root.addWidget(panel)
 
         self.search.textChanged.connect(self.load_catalog)
-        self.categories.buttonClicked.connect(self.load_catalog)
+        self.categories.buttonClicked.connect(self.select_category)
         self.reload()
 
     def reload(self):
-        self.load_catalog(); self.refresh_order()
+        self.draw_categories(); self.load_catalog(); self.refresh_order()
+
+    def draw_categories(self):
+        names = ["Todas", *list_categories(active_only=True)]
+        if self.category_name not in names: self.category_name = "Todas"
+        for b in self.categories.buttons(): self.categories.removeButton(b)
+        holder = QWidget(); row = QHBoxLayout(holder); row.setContentsMargins(0, 0, 0, 0)
+        for name in names:
+            b = button(name.replace("&", "&&"), "chip"); b.setCheckable(True)
+            b.setProperty("category", name); b.setStyleSheet("padding:10px 12px")
+            if name != "Todas":
+                color, _, icon_name = category_style(name); b.setIcon(icon(icon_name, color))
+            b.setChecked(name == self.category_name)
+            self.categories.addButton(b); row.addWidget(b)
+        row.addStretch(); self.chips.setWidget(holder)
+
+    def select_category(self, chip):
+        self.category_name = chip.property("category"); self.load_catalog()
 
     def load_catalog(self, *_):
-        self.products = list_products(self.categories.checkedButton().text(), self.search.text())
+        self.products = list_products(self.category_name, self.search.text())
         self.draw_catalog()
 
     def column_count(self):
