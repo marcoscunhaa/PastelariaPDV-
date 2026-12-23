@@ -1,59 +1,93 @@
-from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QTableWidget,
-    QTableWidgetItem,QLineEdit,QComboBox,QInputDialog,QMessageBox)
+from PySide6.QtCore import QLocale
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QComboBox,
+    QDoubleSpinBox, QTableWidgetItem, QMessageBox)
 from app.services.product_service import list_products, save_product, deactivate_product
+from app.ui.components import FormDialog, badge, button, page_header, table
+from app.ui.theme import CATEGORIES, MUTED, VIOLET, icon
 
 def money(cents): return f"R$ {cents/100:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
+class ProductDialog(FormDialog):
+    def __init__(self, parent, product=None):
+        super().__init__(parent, "Editar produto" if product else "Novo produto",
+                         "Ao salvar, o produto fica disponível para venda.")
+        self.name = self.add_field("Nome", QLineEdit(product.name if product else ""))
+        self.category = self.add_field("Categoria", QComboBox()); self.category.addItems(list(CATEGORIES))
+        self.price = self.add_field("Preço de venda", QDoubleSpinBox())
+        self.price.setLocale(QLocale(QLocale.Portuguese, QLocale.Brazil))
+        self.price.setRange(0, 99999.99); self.price.setPrefix("R$ ")
+        self.price.setButtonSymbols(QDoubleSpinBox.NoButtons)
+        self.description = self.add_field("Descrição (opcional)", QLineEdit())
+        self.code = self.add_field("Código (opcional)", QLineEdit())
+        if product:
+            self.category.setCurrentText(product.category)
+            self.price.setValue(product.price_cents / 100)
+            self.description.setText(product.description or "")
+            self.code.setText(product.code or "")
+
 class ProductsPage(QWidget):
     def __init__(self, actor):
-        super().__init__(); self.actor=actor
-        layout=QVBoxLayout(self)
-        title=QLabel("Produtos"); title.setObjectName("heading"); layout.addWidget(title)
-        row=QHBoxLayout(); self.search=QLineEdit(); self.search.setPlaceholderText("Buscar produto...")
-        self.category=QComboBox(); self.category.addItems(["Todas","Pastéis","Bebidas","Doces"])
-        add=QPushButton("Novo produto"); add.clicked.connect(self.add_product)
-        refresh=QPushButton("Atualizar"); refresh.clicked.connect(self.load)
-        row.addWidget(self.search); row.addWidget(self.category); row.addWidget(add); row.addWidget(refresh); layout.addLayout(row)
+        super().__init__(); self.actor = actor; self.items = []
+        layout = QVBoxLayout(self); layout.setContentsMargins(26, 22, 26, 22); layout.setSpacing(14)
+        header = page_header(layout, "Produtos", "Cardápio, preços e disponibilidade")
+        add = button("Novo produto", icon_name="plus"); add.clicked.connect(self.add_product)
+        header.addWidget(add)
+        row = QHBoxLayout(); self.search = QLineEdit(); self.search.setPlaceholderText("Buscar produto...")
+        self.search.addAction(icon("search", MUTED), QLineEdit.LeadingPosition)
+        self.category = QComboBox(); self.category.addItems(["Todas", *CATEGORIES]); self.category.setMinimumWidth(180)
+        row.addWidget(self.search, 1); row.addWidget(self.category); layout.addLayout(row)
+        self.table = table(["ID", "Produto", "Categoria", "Preço", "Status"], stretch=1)
+        layout.addWidget(self.table, 1)
+        actions = QHBoxLayout(); actions.addStretch()
+        off = button("Desativar", "danger", "trash", "#B4184B"); off.clicked.connect(self.disable_product)
+        edit = button("Editar / reativar", "ghost", "edit", VIOLET); edit.clicked.connect(self.edit_product)
+        actions.addWidget(off); actions.addWidget(edit); layout.addLayout(actions)
         self.search.textChanged.connect(self.load); self.category.currentTextChanged.connect(self.load)
-        self.table=QTableWidget(0,5); self.table.setHorizontalHeaderLabels(["ID","Produto","Categoria","Preço","Status"])
-        layout.addWidget(self.table)
-        actions=QHBoxLayout(); edit=QPushButton("Editar selecionado"); edit.clicked.connect(self.edit_product)
-        off=QPushButton("Desativar"); off.clicked.connect(self.disable_product)
-        actions.addWidget(edit); actions.addWidget(off); layout.addLayout(actions); self.load()
-    def load(self):
-        items=list_products(self.category.currentText(),self.search.text())
-        self.table.setRowCount(len(items))
-        for r,p in enumerate(items):
-            for c,v in enumerate([p.id,p.name,p.category,money(p.price_cents),"Disponível" if p.active else "Indisponível"]):
-                self.table.setItem(r,c,QTableWidgetItem(str(v)))
+        self.table.doubleClicked.connect(self.edit_product)
+        self.load()
+
+    reload = property(lambda self: self.load)
+
+    def load(self, *_):
+        self.items = list_products(self.category.currentText(), self.search.text(), active_only=False)
+        self.table.clearContents(); self.table.setRowCount(len(self.items))
+        for r, p in enumerate(self.items):
+            for c, v in [(0, p.id), (1, p.name), (3, money(p.price_cents))]:
+                self.table.setItem(r, c, QTableWidgetItem(str(v)))
+            color, soft, _ = CATEGORIES.get(p.category, (VIOLET, "#EFE6FF", "box"))
+            self.table.setCellWidget(r, 2, badge(p.category, color, soft))
+            status = ("Disponível", "#0E8C45", "#DCF5E6") if p.active else ("Indisponível", "#B4184B", "#FDE3EC")
+            self.table.setCellWidget(r, 4, badge(*status))
+        self.table.resizeColumnsToContents()
+        self.table.setColumnWidth(2, 150); self.table.setColumnWidth(4, 160)
+        for c in (2, 4): self.table.horizontalHeader().setSectionResizeMode(c, self.table.horizontalHeader().ResizeMode.Fixed)
+
     def selected(self):
-        row=self.table.currentRow()
-        return int(self.table.item(row,0).text()) if row>=0 else None
+        row = self.table.currentRow()
+        return self.items[row] if 0 <= row < len(self.items) else None
+
     def add_product(self): self.edit_dialog()
-    def edit_product(self):
-        pid=self.selected()
-        if pid: self.edit_dialog(pid)
-    def edit_dialog(self,pid=None):
-        from app.database.connection import SessionLocal
-        from app.database.models import Product
-        p=None
-        if pid:
-            with SessionLocal() as db:
-                obj=db.get(Product,pid)
-                if obj: p=(obj.name,obj.category,obj.price_cents,obj.description or "",obj.code or "")
-        name,ok=QInputDialog.getText(self,"Produto","Nome:",text=p[0] if p else "")
-        if not ok:return
-        cat,ok=QInputDialog.getItem(self,"Categoria","Categoria:",["Pastéis","Bebidas","Doces"],["Pastéis","Bebidas","Doces"].index(p[1]) if p else 0,False)
-        if not ok:return
-        price,ok=QInputDialog.getText(self,"Preço","Preço em reais (ex.: 12,50):",text=(f"{p[2]/100:.2f}".replace(".",",") if p else ""))
-        if not ok:return
-        try:
-            cents=round(float(price.replace(".","").replace(",","."))*100)
-            save_product(self.actor,name,cat,cents,p[3] if p else "",p[4] if p else None,pid)
-            self.load()
-        except Exception as e: QMessageBox.warning(self,"Não foi possível salvar",str(e))
+
+    def edit_product(self, *_):
+        product = self.selected()
+        if product: self.edit_dialog(product)
+        else: QMessageBox.information(self, "Editar", "Selecione um produto na lista.")
+
+    def edit_dialog(self, product=None):
+        dialog = ProductDialog(self, product)
+        while dialog.exec():
+            try:
+                save_product(self.actor, dialog.name.text(), dialog.category.currentText(),
+                             round(dialog.price.value() * 100), dialog.description.text().strip(),
+                             dialog.code.text().strip() or None, product.id if product else None)
+                self.load(); return
+            except Exception as e:
+                QMessageBox.warning(self, "Não foi possível salvar", str(e))
+
     def disable_product(self):
-        pid=self.selected()
-        if not pid:return
-        try: deactivate_product(self.actor,pid); self.load()
-        except Exception as e: QMessageBox.warning(self,"Erro",str(e))
+        product = self.selected()
+        if not product:
+            QMessageBox.information(self, "Desativar", "Selecione um produto na lista."); return
+        if QMessageBox.question(self, "Desativar produto", f"Desativar “{product.name}”?") != QMessageBox.Yes: return
+        try: deactivate_product(self.actor, product.id); self.load()
+        except Exception as e: QMessageBox.warning(self, "Erro", str(e))

@@ -24,4 +24,5 @@ def finalize_sale(actor, cart, payments):
         sale.total_cents = total
         for p in payments:
             sale.payments.append(Payment(method=p["method"], amount_cents=int(p["amount_cents"])))
+        db.flush()  # gera o número da venda antes de devolvê-lo
         return sale.id, total
