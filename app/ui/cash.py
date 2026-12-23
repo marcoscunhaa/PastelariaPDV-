@@ -1,8 +1,10 @@
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QLineEdit, QTableWidgetItem, QMessageBox
-from app.services.cash_service import SANGRIA, DEPOSITO, register_movement, list_movements
-from app.auth.permissions import ROLE_SELLER
+from datetime import date
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLineEdit, QTableWidgetItem, QMessageBox,
+    QScrollArea)
+from app.services.cash_service import SANGRIA, DEPOSITO, register_movement, list_movements, cash_summary
 from app.ui.authorization import AuthorizedDialog
-from app.ui.cash_summary import CashSummary, load_summary, show_summary
+from app.ui.cash_summary import CashSummary
 from app.ui.components import badge, button, label, money, money_field, page_header, table
 
 class CashPage(QWidget):
@@ -14,23 +16,27 @@ class CashPage(QWidget):
         withdraw.clicked.connect(lambda: self.register(SANGRIA))
         deposit = button("Depósito", icon_name="plus")
         deposit.clicked.connect(lambda: self.register(DEPOSITO))
-        if actor["role"] == ROLE_SELLER:
-            view = button("Ver resumo", "ghost", "eye", "#7B3FE4")
-            view.clicked.connect(lambda: show_summary(self, self.actor))
-            header.addWidget(view)
         header.addWidget(withdraw); header.addWidget(deposit)
-        # Supervisor e administrador veem os valores direto na tela.
-        self.summary_area = QVBoxLayout(); layout.addLayout(self.summary_area); self.summary = None
-        layout.addWidget(label("Histórico de movimentações", "title"))
+        holder = QWidget(); content = QVBoxLayout(holder)
+        content.setContentsMargins(0, 0, 8, 0); content.setSpacing(14)
+        self.summary_area = QVBoxLayout(); content.addLayout(self.summary_area); self.summary = None
+        content.addWidget(label("Histórico de movimentações", "title"))
+        scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(holder)
+        layout.addWidget(scroll, 1)
         self.table = table(["Data e hora", "Tipo", "Valor", "Motivo", "Responsável", "Autorizado por"], stretch=3)
-        layout.addWidget(self.table, 1)
+        self.table.setMinimumHeight(240); content.addWidget(self.table, 1)
         self.reload()
+        # Zera o painel na virada do dia, mesmo com a tela aberta.
+        timer = QTimer(self); timer.timeout.connect(self.check_new_day); timer.start(15000)
+
+    def check_new_day(self):
+        if date.today() != self.day: self.reload()
 
     def refresh_summary(self):
-        if self.actor["role"] == ROLE_SELLER: return
+        self.day = date.today()
         if self.summary:
             self.summary_area.removeWidget(self.summary); self.summary.hide(); self.summary.deleteLater()
-        self.summary = CashSummary(load_summary(self, self.actor))
+        self.summary = CashSummary(cash_summary(self.actor))
         self.summary_area.addWidget(self.summary)
 
     def reload(self):
