@@ -85,10 +85,13 @@ QLabel#field {{ font-weight: 700; font-size: 13px; }}
 QLabel#error {{ color: {RASPBERRY}; font-weight: 600; }}
 QFrame#card {{ background: white; border: 1px solid {LINE}; border-radius: 18px; }}
 
-QLineEdit, QComboBox, QDoubleSpinBox {{ background: white; border: 2px solid {LINE};
+QLineEdit, QComboBox, QDoubleSpinBox, QDateEdit {{ background: white; border: 2px solid {LINE};
     border-radius: 12px; padding: 9px 12px; min-height: 22px; selection-background-color: {VIOLET}; }}
-QLineEdit:focus, QComboBox:focus, QDoubleSpinBox:focus {{ border-color: {VIOLET}; }}
-QComboBox::drop-down {{ border: 0; width: 28px; }}
+QLineEdit:focus, QComboBox:focus, QDoubleSpinBox:focus, QDateEdit:focus {{ border-color: {VIOLET}; }}
+QComboBox::drop-down, QDateEdit::drop-down {{ border: 0; width: 28px; }}
+QCalendarWidget QWidget {{ background: white; alternate-background-color: {CREAM}; }}
+QCalendarWidget QToolButton {{ background: white; color: {PLUM}; font-weight: 700; padding: 6px 10px; }}
+QCalendarWidget QAbstractItemView {{ selection-background-color: {VIOLET}; selection-color: white; }}
 QComboBox QAbstractItemView {{ background: white; border: 1px solid {LINE};
     selection-background-color: #EFE6FF; selection-color: {INK}; outline: 0; }}
 
