@@ -11,7 +11,8 @@ def list_categories(active_only=False):
         stmt = select(Product.category).distinct()
         if active_only: stmt = stmt.where(Product.active.is_(True))
         used = set(db.scalars(stmt))
-    return [*DEFAULT_CATEGORIES, *sorted(used - set(DEFAULT_CATEGORIES), key=str.casefold)]
+    defaults = [c for c in DEFAULT_CATEGORIES if not active_only or c in used]
+    return [*defaults, *sorted(used - set(DEFAULT_CATEGORIES), key=str.casefold)]
 
 def normalize_category(name):
     """Remove espaços sobrando e reaproveita a grafia de uma categoria já existente."""
