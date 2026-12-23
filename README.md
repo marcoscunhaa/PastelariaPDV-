@@ -22,8 +22,16 @@ Na primeira execução é criado um administrador inicial:
 
 **Altere essa senha imediatamente após entrar.** Esta credencial inicial existe apenas para bootstrap local e deve ser substituída antes do uso comercial.
 
-## Dados
-O banco é criado automaticamente em `data/pastelaria.db`. O diretório `data/backups` recebe exportações SQL manuais/automáticas conforme a evolução do projeto.
+## Executável para Windows
+Baixe `PastelariaPDV.exe` na página de Releases e execute (Windows 10 ou 11, 64 bits).
+A pasta `data/` é criada ao lado do executável na primeira abertura.
+
+## Dados e backup
+- `data/pastelaria.db`: banco usado durante o funcionamento.
+- `data/pastelaria.sql`: cópia completa, regravada a cada alteração e lida ao abrir.
+
+Para fazer backup, copie o `pastelaria.sql`. Para restaurar, feche o sistema, coloque o
+arquivo em `data/` e abra de novo. O arquivo contém os hashes das senhas: guarde-o em local seguro.
 
 ## Estado desta entrega
 Esta é a base executável inicial: infraestrutura, autenticação com Argon2id, perfis, cadastros de produtos/usuários e fluxo inicial de venda com persistência transacional. Recursos financeiros avançados, relatórios, auditoria detalhada, migrações versionadas, estornos e empacotamento ainda precisam ser concluídos e testados antes de operação comercial.
