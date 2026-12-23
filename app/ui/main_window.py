@@ -26,6 +26,8 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.group = QButtonGroup(self)
         self.add_page(nav, "Ponto de venda", "cart", self.pos_page())
+        self.add_page(nav, "Vendas", "receipt", self.sales_page())
+        self.add_page(nav, "Caixa", "cash", self.cash_page())
         if user["role"] in (ROLE_ADMIN, ROLE_SUPERVISOR):
             self.add_page(nav, "Produtos", "box", self.products_page())
             self.add_page(nav, "Usuários", "users", self.users_page())
@@ -64,6 +66,14 @@ class MainWindow(QMainWindow):
     def pos_page(self):
         from app.ui.pos import POSPage
         return POSPage(self.user)
+
+    def sales_page(self):
+        from app.ui.sales import SalesPage
+        return SalesPage(self.user)
+
+    def cash_page(self):
+        from app.ui.cash import CashPage
+        return CashPage(self.user)
 
     def products_page(self):
         from app.ui.products import ProductsPage

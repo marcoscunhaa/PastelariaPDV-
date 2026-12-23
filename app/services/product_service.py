@@ -3,6 +3,23 @@ from app.database.connection import SessionLocal
 from app.database.models import Product
 from app.auth.permissions import ROLE_ADMIN, ROLE_SUPERVISOR, require_role
 
+DEFAULT_CATEGORIES = ("Pastéis", "Bebidas", "Doces")
+
+def list_categories(active_only=False):
+    """Categorias padrão seguidas das criadas pelos usuários."""
+    with SessionLocal() as db:
+        stmt = select(Product.category).distinct()
+        if active_only: stmt = stmt.where(Product.active.is_(True))
+        used = set(db.scalars(stmt))
+    return [*DEFAULT_CATEGORIES, *sorted(used - set(DEFAULT_CATEGORIES), key=str.casefold)]
+
+def normalize_category(name):
+    """Remove espaços sobrando e reaproveita a grafia de uma categoria já existente."""
+    name = " ".join(name.split())
+    for existing in list_categories():
+        if existing.casefold() == name.casefold(): return existing
+    return name[:1].upper() + name[1:]
+
 def list_products(category=None, search=None, active_only=True):
     with SessionLocal() as db:
         stmt = select(Product)
@@ -13,7 +30,8 @@ def list_products(category=None, search=None, active_only=True):
 
 def save_product(actor, name, category, price_cents, description="", code=None, product_id=None):
     require_role(actor, ROLE_ADMIN, ROLE_SUPERVISOR)
-    if not name.strip() or category not in ("Pastéis", "Bebidas", "Doces") or price_cents <= 0:
+    category = normalize_category(category)
+    if not name.strip() or not category or len(category) > 40 or category == "Todas" or price_cents <= 0:
         raise ValueError("Confira nome, categoria e preço do produto.")
     with SessionLocal.begin() as db:
         product = db.get(Product, product_id) if product_id else Product()

@@ -1,7 +1,7 @@
 """Componentes visuais reutilizáveis."""
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import QLocale, Qt, QSize
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QAbstractItemView, QDialog, QFrame, QGraphicsDropShadowEffect,
+from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDoubleSpinBox, QFrame, QGraphicsDropShadowEffect,
     QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget, QVBoxLayout, QWidget)
 from app.ui.theme import STYLE, icon
 
@@ -24,6 +24,16 @@ def shadow(widget, blur=28, alpha=28):
     fx = QGraphicsDropShadowEffect(widget)
     fx.setBlurRadius(blur); fx.setOffset(0, 6); fx.setColor(QColor(42, 15, 69, alpha))
     widget.setGraphicsEffect(fx)
+
+def money(cents):
+    return f"R$ {cents/100:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+def money_field():
+    field = QDoubleSpinBox()
+    field.setLocale(QLocale(QLocale.Portuguese, QLocale.Brazil))
+    field.setRange(0, 99999.99); field.setPrefix("R$ ")
+    field.setButtonSymbols(QDoubleSpinBox.NoButtons)
+    return field
 
 def card():
     f = QFrame(); f.setObjectName("card")
