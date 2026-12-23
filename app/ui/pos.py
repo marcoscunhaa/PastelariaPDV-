@@ -3,6 +3,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, Q
     QFrame, QScrollArea, QButtonGroup, QMessageBox)
 from app.services.product_service import list_products, list_categories
 from app.services.sales_service import finalize_sale
+from app.ui.cash_summary import show_summary
 from app.ui.components import FormDialog, button, card, label, money, page_header, shadow
 from app.ui.theme import MUTED, PLUM, RASPBERRY, TANGERINE, VIOLET, category_style, icon, pixmap
 
@@ -58,7 +59,10 @@ class POSPage(QWidget):
         root = QHBoxLayout(self); root.setContentsMargins(26, 22, 22, 22); root.setSpacing(20)
 
         left = QVBoxLayout(); left.setSpacing(14)
-        page_header(left, "Ponto de venda", "Toque em um produto para adicionar ao pedido")
+        header = page_header(left, "Ponto de venda", "Toque em um produto para adicionar ao pedido")
+        summary = button("Caixa", "ghost", "cash", VIOLET); summary.setToolTip("Resumo do caixa")
+        summary.clicked.connect(lambda: show_summary(self, self.actor))
+        header.addWidget(summary)
         self.search = QLineEdit(); self.search.setPlaceholderText("Pesquisar produto...")
         self.search.addAction(icon("search", MUTED), QLineEdit.LeadingPosition)
         left.addWidget(self.search)
