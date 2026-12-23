@@ -1,0 +1,48 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main, feature/remake-visual]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: pip install -r requirements.txt pyinstaller
+      - name: Gerar o executável
+        run: pyinstaller --noconfirm --onefile --windowed --name PastelariaPDV main.py
+      - name: Testar se o executável abre e cria o banco
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $app = Start-Process dist/PastelariaPDV.exe -PassThru
+          Start-Sleep -Seconds 30
+          if ($app.HasExited) { throw "O executável fechou sozinho" }
+          if (-not (Test-Path "$env:LOCALAPPDATA/PastelariaPDV/pastelaria.db")) { throw "Banco não foi criado" }
+          taskkill /F /T /PID $app.Id
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PastelariaPDV-windows
+          path: dist/PastelariaPDV.exe
+      - name: Publicar para download
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view windows-build *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload windows-build dist/PastelariaPDV.exe --clobber
+          } else {
+            gh release create windows-build dist/PastelariaPDV.exe --target $env:GITHUB_SHA --prerelease --title "Pastelaria PDV para Windows" --notes "Baixe o PastelariaPDV.exe e execute. Windows 10 ou 11, 64 bits."
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Falha ao publicar" }
