@@ -1,7 +1,8 @@
-from datetime import date, datetime, time, timedelta
+from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from app.database.connection import SessionLocal
+from app.utils_day import business_date, day_start
 from app.database.models import Product, Sale, SaleItem, Payment, SaleCancellation, User
 from app.services.authorization import authorize
 from app.auth.permissions import ROLE_ADMIN, ROLE_SUPERVISOR, ROLE_SELLER, require_role
@@ -33,15 +34,15 @@ def finalize_sale(actor, cart, payments):
 
 def list_sales(actor, start=None, end=None):
     """Vendas do período (padrão: hoje); vendedores veem apenas as próprias."""
-    start = start or date.today()
+    start = start or business_date()
     end = end or start
     if start > end: start, end = end, start
     stmt = (select(Sale, User.full_name, SaleCancellation.reason)
             .join(User, User.id == Sale.user_id)
             .outerjoin(SaleCancellation, SaleCancellation.sale_id == Sale.id)
             .options(selectinload(Sale.items), selectinload(Sale.payments))
-            .where(Sale.created_at >= datetime.combine(start, time.min),
-                   Sale.created_at < datetime.combine(end + timedelta(days=1), time.min))
+            .where(Sale.created_at >= day_start(start),
+                   Sale.created_at < day_start(end + timedelta(days=1)))
             .order_by(Sale.id.desc()))
     if actor["role"] == ROLE_SELLER: stmt = stmt.where(Sale.user_id == actor["id"])
     with SessionLocal() as db:

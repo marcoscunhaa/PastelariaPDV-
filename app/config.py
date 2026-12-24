@@ -23,3 +23,6 @@ DB_PATH = DATA_DIR / "pastelaria.db"
 SQL_PATH = DATA_DIR / "pastelaria.sql"
 DATABASE_URL = f"sqlite:///{DB_PATH.as_posix()}"
 APP_NAME = "Pastelaria PDV"
+
+# Hora em que o dia do caixa vira. A madrugada ainda conta no expediente anterior.
+DAY_START_HOUR = 6

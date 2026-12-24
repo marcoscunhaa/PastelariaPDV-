@@ -1,7 +1,7 @@
-from datetime import date
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLineEdit, QTableWidgetItem, QMessageBox,
     QScrollArea)
+from app.utils_day import business_date
 from app.services.cash_service import SANGRIA, DEPOSITO, register_movement, list_movements, cash_summary
 from app.ui.authorization import AuthorizedDialog
 from app.ui.cash_summary import CashSummary
@@ -30,10 +30,10 @@ class CashPage(QWidget):
         timer = QTimer(self); timer.timeout.connect(self.check_new_day); timer.start(15000)
 
     def check_new_day(self):
-        if date.today() != self.day: self.reload()
+        if business_date() != self.day: self.reload()
 
     def refresh_summary(self):
-        self.day = date.today()
+        self.day = business_date()
         if self.summary:
             self.summary_area.removeWidget(self.summary); self.summary.hide(); self.summary.deleteLater()
         self.summary = CashSummary(cash_summary(self.actor))

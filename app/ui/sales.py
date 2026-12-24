@@ -1,6 +1,7 @@
-from PySide6.QtCore import QDate, QLocale
+from PySide6.QtCore import QDate, QLocale, QTimer
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QTableWidgetItem,
     QMessageBox, QButtonGroup, QDateEdit)
+from app.utils_day import business_date
 from app.services.sales_service import list_sales, cancel_sale
 from app.ui.authorization import AuthorizedDialog
 from app.ui.components import badge, button, label, money, page_header, table
@@ -36,6 +37,11 @@ class SalesPage(QWidget):
         cancel = button("Cancelar venda", "danger", "trash", "#B4184B"); cancel.clicked.connect(self.cancel)
         actions.addWidget(cancel); layout.addLayout(actions)
         self.reload()
+        # Atualiza a lista na virada do expediente, mesmo com a tela aberta.
+        timer = QTimer(self); timer.timeout.connect(self.check_new_day); timer.start(15000)
+
+    def check_new_day(self):
+        if business_date() != self.day: self.reload()
 
     def reload(self):
         """Volta ao dia atual; usado ao abrir a tela."""
@@ -44,12 +50,13 @@ class SalesPage(QWidget):
 
     def show_past(self):
         if not self.period.isHidden(): return
-        yesterday = QDate.currentDate().addDays(-1)
+        yesterday = QDate(business_date()).addDays(-1)
         for field in (self.start, self.end):
             field.setMaximumDate(yesterday); field.setDate(yesterday)
         self.period.show(); self.load()
 
     def load(self):
+        self.day = business_date()
         if self.past_chip.isChecked():
             self.rows = list_sales(self.actor, self.start.date().toPython(), self.end.date().toPython())
         else:

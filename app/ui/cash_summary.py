@@ -1,6 +1,8 @@
 """Painel de valores do caixa, usado na tela Caixa e no Ponto de venda."""
 from PySide6.QtCore import QDate, QLocale, Qt
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QFrame, QScrollArea
+from app.config import DAY_START_HOUR
+from app.utils_day import business_date
 from app.services.cash_service import cash_summary
 from app.ui.components import FormDialog, button, label, money, shadow
 from app.ui.theme import GOLD, GREEN, PLUM, RASPBERRY, TANGERINE, TEAL, VIOLET, pixmap
@@ -33,8 +35,9 @@ class CashSummary(QWidget):
             column.addStretch(); row.addLayout(column)
         root.addWidget(hero)
 
-        day = QLocale(QLocale.Portuguese, QLocale.Brazil).toString(QDate.currentDate(), "d 'de' MMMM")
+        day = QLocale(QLocale.Portuguese, QLocale.Brazil).toString(QDate(business_date()), "d 'de' MMMM")
         root.addWidget(label(f"Vendas de hoje, {day}", "title"))
+        root.addWidget(label(f"O dia do caixa vira às {DAY_START_HOUR}h da manhã.", "muted"))
         cards = QHBoxLayout(); cards.setSpacing(12); cards.setContentsMargins(0, 0, 0, 10)
         for title, icon_name, color, value, detail in (
                 ("Dinheiro", "cash", GREEN, data["dinheiro"], "recebido hoje"),

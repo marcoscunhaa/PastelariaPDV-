@@ -1,7 +1,7 @@
-from datetime import date, datetime, time
 from sqlalchemy import func, select
 from sqlalchemy.orm import aliased
 from app.database.connection import SessionLocal
+from app.utils_day import day_start
 from app.database.models import CashMovement, Payment, Sale, SaleCancellation, User
 from app.auth.permissions import ROLE_SELLER, require_role, ROLE_ADMIN, ROLE_SUPERVISOR
 from app.services.authorization import authorize
@@ -9,8 +9,8 @@ from app.services.authorization import authorize
 SANGRIA, DEPOSITO = "SANGRIA", "DEPOSITO"
 
 def _today_totals(db):
-    """Valores do dia em centavos; tudo recomeça do zero à meia-noite."""
-    start = datetime.combine(date.today(), time.min)
+    """Valores do dia em centavos; tudo recomeça do zero na virada do expediente."""
+    start = day_start()
     valid = [Sale.status != "CANCELADA", Sale.created_at >= start]
     methods = dict(db.execute(select(Payment.method, func.sum(Payment.amount_cents))
         .join(Sale, Sale.id == Payment.sale_id).where(*valid).group_by(Payment.method)).all())
